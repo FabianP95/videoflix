@@ -32,6 +32,7 @@ class VideoCategories(models.TextChoices):
     WESTERN = "western", "Western"
 
 
+
 class Video(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     title = models.CharField(

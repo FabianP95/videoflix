@@ -4,13 +4,16 @@ from django.db.models.signals import post_delete, post_save
 from django.dispatch import receiver
 
 from .models import Video
-from .tasks import convert_to_480p
+from .tasks import convert
 
 
 @receiver(post_save, sender=Video)
 def video_post_saved(sender, instance, created, **kwargs):
     if created:
-        convert_to_480p(instance.video_file.path)
+        convert(instance.video_file.path,"480p")
+        convert(instance.video_file.path,"720p")
+        convert(instance.video_file.path,"1080p")
+        
 
 
 @receiver(post_delete, sender=Video)
