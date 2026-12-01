@@ -1,0 +1,98 @@
+import os
+import shutil
+import tempfile
+from unittest.mock import patch
+
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import override_settings
+from rest_framework import status
+from rest_framework.test import APITestCase
+
+from user_auth_app.models import User
+from video_app.models import Video
+
+TEMP_MEDIA_ROOT = tempfile.mkdtemp()
+
+
+@override_settings(
+    MEDIA_ROOT=TEMP_MEDIA_ROOT,
+    CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}},
+)
+class VideoEndpointTests(APITestCase):
+    """Tests for the video endpoints (no Redis, no ffmpeg needed)."""
+
+    @classmethod
+    def tearDownClass(cls):
+        """Remove the temporary media directory after all tests."""
+        shutil.rmtree(TEMP_MEDIA_ROOT, ignore_errors=True)
+        super().tearDownClass()
+
+    def setUp(self):
+        """Mock the RQ queues, create a user, a video and a fake HLS output."""
+        for target in (
+            "user_auth_app.signals.django_rq.enqueue",
+            "video_app.signals.django_rq.enqueue",
+            "video_app.signals.clear_video_list_cache",
+        ):
+            patcher = patch(target)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+        self.user = User.objects.create_user(
+            username="test@example.com",
+            email="test@example.com",
+            password="Secret123!",
+            is_active=True,
+        )
+        self.video = Video.objects.create(
+            title="Test Video",
+            description="Description",
+            category="action",
+            video_file=SimpleUploadedFile("test.mp4", b"fake", content_type="video/mp4"),
+        )
+
+       
+        hls_dir = os.path.join(TEMP_MEDIA_ROOT, "videos", str(self.video.pk), "480p")
+        os.makedirs(hls_dir, exist_ok=True)
+        with open(os.path.join(hls_dir, "index.m3u8"), "w") as f:
+            f.write("#EXTM3U\n")
+        with open(os.path.join(hls_dir, "segment_000.ts"), "wb") as f:
+            f.write(b"segment")
+
+        self.client.force_authenticate(user=self.user)
+
+    def test_video_list_requires_auth(self):
+        """Test that the video list returns 401 without authentication."""
+        self.client.force_authenticate(user=None)
+        response = self.client.get("/api/video/")
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_video_list_success(self):
+        """Test that the video list returns 200 with the expected fields."""
+        response = self.client.get("/api/video/")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(response.data), 1)
+        for field in ("id", "created_at", "title", "description", "thumbnail_url", "category"):
+            self.assertIn(field, response.data[0])
+
+    def test_manifest_success(self):
+        """Test that an existing HLS playlist is returned."""
+        response = self.client.get(f"/api/video/{self.video.pk}/480p/index.m3u8")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response["Content-Type"], "application/vnd.apple.mpegurl")
+
+    def test_manifest_not_found(self):
+        """Test that a missing video or resolution returns 404."""
+        response = self.client.get("/api/video/9999/480p/index.m3u8")
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_segment_success(self):
+        """Test that an existing HLS segment is returned."""
+        response = self.client.get(f"/api/video/{self.video.pk}/480p/segment_000.ts/")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response["Content-Type"], "video/mp2t")
+
+    def test_segment_not_found(self):
+        """Test that a missing segment returns 404."""
+        response = self.client.get(f"/api/video/{self.video.pk}/480p/segment_999.ts/")
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
