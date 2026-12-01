@@ -3,6 +3,8 @@ import os
 from django.conf import settings
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404
+from django.utils.decorators import method_decorator
+from django.views.decorators.cache import cache_page
 from rest_framework import status
 from rest_framework.generics import ListAPIView
 from rest_framework.permissions import IsAuthenticated
@@ -10,17 +12,18 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from video_app.models import Video
-from video_app.signals import QUALITIES
+from video_app.signals import QUALITIES, VIDEO_LIST_CACHE_PREFIX
 
 from .serializers import VideoListSerializer
 
 
+@method_decorator(cache_page(60 * 15, key_prefix=VIDEO_LIST_CACHE_PREFIX), name="get")
 class VideoListView(ListAPIView):
+   
     permission_classes = [IsAuthenticated]
     queryset = Video.objects.all()
-    serializer_class = VideoListSerializer
-
-    # caching 
+    serializer_class = VideoListSerializer  
+  
 
 
 class VideoDetailView(APIView):
