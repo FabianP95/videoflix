@@ -32,6 +32,7 @@ class VideoEndpointTests(APITestCase):
         for target in (
             "user_auth_app.signals.django_rq.enqueue",
             "video_app.signals.django_rq.enqueue",
+            "video_app.signals.clear_video_list_cache",
         ):
             patcher = patch(target)
             patcher.start()
@@ -89,7 +90,7 @@ class VideoEndpointTests(APITestCase):
         """Test that an existing HLS segment is returned."""
         response = self.client.get(f"/api/video/{self.video.pk}/480p/segment_000.ts/")
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(response["Content-Type"], "video/MP2T")
+        self.assertEqual(response["Content-Type"], "video/mp2t")
 
     def test_segment_not_found(self):
         """Test that a missing segment returns 404."""
