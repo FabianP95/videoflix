@@ -3,6 +3,16 @@ import subprocess
 
 
 def convert(source, resolution, output_dir):
+    """Convert a video into a HLS stream with ffmpeg (runs in the RQ worker).
+
+    Args:
+        source: Path of the original video file.
+        resolution: Target height in pixels, e.g. 480.
+        output_dir: Directory for the playlist and the segments.
+
+    Raises:
+        CalledProcessError: If ffmpeg fails.
+    """
     os.makedirs(output_dir, exist_ok=True)
     subprocess.run(
         [
@@ -30,6 +40,15 @@ def convert(source, resolution, output_dir):
 
 
 def create_thumbnail(source, target):
+    """Create a thumbnail from the frame at second 3 (runs in the RQ worker).
+
+    Args:
+        source: Path of the original video file.
+        target: Directory where "thumbnail.jpg" is saved.
+
+    Raises:
+        CalledProcessError: If ffmpeg fails.
+    """
     os.makedirs(target, exist_ok=True)
     subprocess.run(
         [

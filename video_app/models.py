@@ -2,6 +2,8 @@ from django.db import models
 
 
 class VideoCategories(models.TextChoices):
+    """Available video categories (genres)."""
+
     ACTION = "action", "Action"
     ADULT = "adult", "Adult"
     ADVENTURE = "adventure", "Adventure"
@@ -34,6 +36,12 @@ class VideoCategories(models.TextChoices):
 
 
 class Video(models.Model):
+    """A video with its metadata, original file and thumbnail.
+
+    The HLS streams for every resolution are created in the background
+    after the video was saved (see signals.py).
+    """
+
     created_at = models.DateTimeField(auto_now_add=True)
     title = models.CharField(
         max_length=255,
@@ -47,4 +55,5 @@ class Video(models.Model):
         ordering = ["-created_at"]
 
     def __str__(self):
+        """Return the title of the video."""
         return f"{self.title}"

@@ -12,14 +12,15 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from video_app.models import Video
-from video_app.signals import QUALITIES, VIDEO_LIST_CACHE_PREFIX
+from video_app.utils import QUALITIES, VIDEO_LIST_CACHE_PREFIX
 
 from .serializers import VideoListSerializer
 
 
 @method_decorator(cache_page(60 * 15, key_prefix=VIDEO_LIST_CACHE_PREFIX), name="get")
 class VideoListView(ListAPIView):
-   
+    """Return all videos. The response is cached for 15 minutes."""
+
     permission_classes = [IsAuthenticated]
     queryset = Video.objects.all()
     serializer_class = VideoListSerializer  
@@ -27,9 +28,24 @@ class VideoListView(ListAPIView):
 
 
 class VideoDetailView(APIView):
+    """Serve the HLS playlist or a single HLS segment of a video."""
+
     permission_classes = [IsAuthenticated]
 
     def get(self, request, movie_id, resolution, segment="index.m3u8"):
+        """Return the requested HLS file with the matching content type.
+
+        Args:
+            request: The incoming request.
+            movie_id: The id of the video.
+            resolution: The resolution, e.g. "480p", "720p" or "1080p".
+            segment: The file name of the segment, defaults to the playlist
+                "index.m3u8".
+
+        Returns:
+            FileResponse: The playlist or segment, or 404 if the video,
+            resolution or file does not exist.
+        """
         get_object_or_404(Video, id=movie_id)
         res_list = [f"{res}p" for res in QUALITIES]
         if resolution not in res_list:

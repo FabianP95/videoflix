@@ -4,6 +4,13 @@ from django.template.loader import render_to_string
 
 
 def send_activation_mail(uidb64, token, mail):
+    """Render and send the account activation email (runs in the RQ worker).
+
+    Args:
+        uidb64: The base64 encoded user id.
+        token: The activation token.
+        mail: The recipient email address.
+    """
     activation_link = (
         f"{settings.FRONTEND_URL}/pages/auth/activate.html?uid={uidb64}&token={token}"
     )
@@ -26,6 +33,13 @@ def send_activation_mail(uidb64, token, mail):
 
 
 def send_reset_password_mail(uidb64, token, mail):
+    """Render and send the password reset email (runs in the RQ worker).
+
+    Args:
+        uidb64: The base64 encoded user id.
+        token: The password reset token.
+        mail: The recipient email address.
+    """
     reset_link = f"{settings.FRONTEND_URL}/pages/auth/confirm_password.html?uid={uidb64}&token={token}"
     context = {
         "reset_link": reset_link,

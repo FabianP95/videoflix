@@ -16,6 +16,8 @@ from .serializers import RegistrationSerializer, UserLoginSerializer
 
 
 class RegistrationView(APIView):
+    """Register a new (inactive) user and trigger the activation email."""
+
     permission_classes = [AllowAny]
     authentication_classes = []
 
@@ -27,10 +29,13 @@ class RegistrationView(APIView):
         serializer = RegistrationSerializer(data=request.data)
 
         if serializer.is_valid():
-            serializer.save()
-            return Response(
-                {"detail": "User created successfully!"}, status=status.HTTP_201_CREATED
-            )
+            user = serializer.save()
+            user = {
+                "id": user.id,
+                "username": user.email,
+            }
+
+            return Response({"user": user}, status=status.HTTP_201_CREATED)
 
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
@@ -80,6 +85,9 @@ class LoginView(APIView):
 
 
 class LogoutView(APIView):
+    """Log out the user by blacklisting the refresh token and deleting
+    the auth cookies."""
+
     permission_classes = [IsAuthenticated]
 
     def post(self, request, *args, **kwargs):
@@ -95,7 +103,7 @@ class LogoutView(APIView):
         refresh_token = request.COOKIES.get("refresh_token")
         if refresh_token is None:
             return Response(
-                status=status.HTTP_401_UNAUTHORIZED,
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
         try:
@@ -126,6 +134,8 @@ class LogoutView(APIView):
 
 
 class CookieTokenRefreshView(TokenRefreshView):
+    """Refresh the access token using the refresh token from the cookie."""
+
     def post(self, request, *args, **kwargs):
         """Create a new access token from the refresh token cookie.
 
@@ -166,11 +176,23 @@ class CookieTokenRefreshView(TokenRefreshView):
 
 
 class ActivateUserView(APIView):
+    """Activate a user account via the link from the activation email."""
+
     permission_classes = [AllowAny]
     authentication_classes = []
 
     def get(self, request, uidb64, token):
+        """Decode the user id, check the token and activate the user.
 
+        Args:
+            request: The incoming request.
+            uidb64: The base64 encoded user id.
+            token: The activation token.
+
+        Returns:
+            Response: 200 with a success message, or 400 if the uid or token
+            is invalid or the user is already active.
+        """
         try:
             decoded_id = urlsafe_base64_decode(uidb64)
             userid = force_str(decoded_id)
@@ -191,10 +213,23 @@ class ActivateUserView(APIView):
 
 
 class ResetPasswordView(APIView):
+    """Request a password reset email."""
+
     permission_classes = [AllowAny]
     authentication_classes = []
 
     def post(self, request):
+        """Send a password reset email if a user with the given email exists.
+
+        Always returns the same response, so it can not be used to find out
+        which emails are registered.
+
+        Args:
+            request: The incoming request containing the "email".
+
+        Returns:
+            Response: 200 with a generic message.
+        """
         raw_email = request.data.get("email")
         if raw_email is None:
             return Response(
@@ -218,10 +253,24 @@ class ResetPasswordView(APIView):
 
 
 class ConfirmPasswordView(APIView):
+    """Set a new password via the link from the password reset email."""
+
     permission_classes = [AllowAny]
     authentication_classes = []
 
     def post(self, request, uidb64, token):
+        """Check uid, token and passwords and set the new password.
+
+        Args:
+            request: The incoming request containing "new_password" and
+                "confirm_password".
+            uidb64: The base64 encoded user id.
+            token: The password reset token.
+
+        Returns:
+            Response: 200 with a generic message, whether the reset
+            succeeded or not.
+        """
         password = request.data.get("new_password")
         confirm_password = request.data.get("confirm_password")
 
