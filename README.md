@@ -105,8 +105,8 @@ and create a video. Conversion and thumbnail jobs can be monitored at
 
 | Variable                                   | Description                                           |
 | ------------------------------------------ | ----------------------------------------------------- |
-| `SECRET_KEY`                               | Django secret key                                     |
-| `DEBUG`                                    | `True` / `False`                                      |
+| `DJANGO_SECRET_KEY`                        | Django secret key                                     |
+| `DJANGO_DEBUG`                             | `True` / `False` (defaults to `False`)                |
 | `ALLOWED_HOSTS`                            | Comma separated list of hosts                         |
 | `CSRF_TRUSTED_ORIGINS`                     | Comma separated list of trusted origins               |
 | `FRONTEND_URL`                             | Base url of the frontend (used for links in emails)   |
@@ -115,9 +115,10 @@ and create a video. Conversion and thumbnail jobs can be monitored at
 | `DB_HOST`, `DB_PORT`                       | PostgreSQL host (`db` in Docker) and port             |
 | `REDIS_LOCATION`                           | Redis url for the cache, e.g. `redis://redis:6379/1`  |
 | `REDIS_HOST`, `REDIS_PORT`, `REDIS_DB`     | Redis connection for the RQ queue                     |
+| `EMAIL_BACKEND`                            | Mail backend, e.g. `django.core.mail.backends.smtp.EmailBackend` or `...console.EmailBackend` for local development |
 | `EMAIL_HOST`, `EMAIL_PORT`                 | SMTP server                                           |
 | `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`   | SMTP credentials                                      |
-| `EMAIL_USE_TLS`, `EMAIL_USE_SSL`           | SMTP encryption                                       |
+| `EMAIL_USE_TLS`, `EMAIL_USE_SSL`           | SMTP encryption (`True` / `False`, only one may be `True`) |
 | `DEFAULT_FROM_EMAIL`                       | Sender address of all emails                          |
 
 ## API Endpoints
