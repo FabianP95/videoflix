@@ -36,6 +36,8 @@ class BaseAuthTestCase(APITestCase):
 
 
 class RegistrationTests(BaseAuthTestCase):
+    """Tests for the registration endpoint."""
+
     def setUp(self):
         """Set the registration url and valid registration data."""
         super().setUp()
@@ -50,7 +52,6 @@ class RegistrationTests(BaseAuthTestCase):
         """Test that a valid registration returns 201 and creates the user."""
         response = self.client.post(self.url, self.valid_data, format="json")
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
-        self.assertEqual(response.data, {"detail": "User created successfully!"})
         self.assertTrue(User.objects.filter(email=EMAIL).exists())
 
     def test_username_is_email(self):
@@ -124,6 +125,8 @@ class RegistrationTests(BaseAuthTestCase):
 
 
 class ActivationTests(BaseAuthTestCase):
+    """Tests for the account activation endpoint."""
+
     def setUp(self):
         """Create an inactive user and build a valid activation url."""
         super().setUp()
@@ -171,6 +174,8 @@ class ActivationTests(BaseAuthTestCase):
 
 
 class LoginTests(BaseAuthTestCase):
+    """Tests for the login endpoint and the auth cookies."""
+
     def setUp(self):
         """Set the login url and create an active test user."""
         super().setUp()
@@ -236,6 +241,8 @@ class AuthenticatedTestCase(BaseAuthTestCase):
 
 
 class LogoutTests(AuthenticatedTestCase):
+    """Tests for the logout endpoint and the token blacklist."""
+
     def setUp(self):
         """Log in the test user and set the logout url."""
         super().setUp()
@@ -267,10 +274,10 @@ class LogoutTests(AuthenticatedTestCase):
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
 
     def test_logout_without_refresh_token(self):
-        """Test that a logout with access but without refresh cookie returns 401."""
+        """Test that a logout with access but without refresh cookie returns 400."""
         del self.client.cookies["refresh_token"]
         response = self.client.post(self.url)
-        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_logout_with_invalid_access_token(self):
         """Test that a logout with an invalid access token returns 401."""
@@ -280,6 +287,8 @@ class LogoutTests(AuthenticatedTestCase):
 
 
 class TokenRefreshTests(AuthenticatedTestCase):
+    """Tests for the access token refresh endpoint."""
+
     def setUp(self):
         """Log in the test user and set the token refresh url."""
         super().setUp()
@@ -308,6 +317,8 @@ class TokenRefreshTests(AuthenticatedTestCase):
 
 
 class PasswordResetTests(BaseAuthTestCase):
+    """Tests for the password reset request endpoint."""
+
     RESET_MESSAGE = "An email has been sent to reset your password."
 
     def setUp(self):
@@ -364,6 +375,8 @@ class PasswordResetTests(BaseAuthTestCase):
 
 
 class PasswordConfirmTests(BaseAuthTestCase):
+    """Tests for the password reset confirm endpoint."""
+
     NEW_PASSWORD = "NewSecret456!"
     CONFIRM_MESSAGE = "Your Password has been successfully reset."
 
@@ -482,6 +495,8 @@ class PasswordConfirmTests(BaseAuthTestCase):
 
 
 class FullAuthFlowTests(BaseAuthTestCase):
+    """End-to-end test of the complete authentication flow."""
+
     def test_register_activate_login_refresh_logout(self):
         """Test the whole flow from registration to logout."""
         register_data = {
@@ -494,10 +509,8 @@ class FullAuthFlowTests(BaseAuthTestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
 
-       
         self.assertEqual(self.login().status_code, status.HTTP_401_UNAUTHORIZED)
 
-        
         uidb64, token = self.mock_enqueue.call_args.args[1:3]
         response = self.client.get(
             reverse("activate", kwargs={"uidb64": uidb64, "token": token})

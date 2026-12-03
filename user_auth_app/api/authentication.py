@@ -2,6 +2,9 @@ from rest_framework_simplejwt.authentication import JWTAuthentication
 
 
 class CookieJWTAuth(JWTAuthentication):
+    """JWT authentication that reads the access token from a cookie
+    instead of the Authorization header."""
+
     def authenticate(self, request):
         """Authenticate the user with the JWT stored in the "access_token" cookie.
 

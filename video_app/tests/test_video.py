@@ -4,6 +4,7 @@ import tempfile
 from unittest.mock import patch
 
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import transaction
 from django.test import override_settings
 from rest_framework import status
 from rest_framework.test import APITestCase
@@ -29,14 +30,17 @@ class VideoEndpointTests(APITestCase):
 
     def setUp(self):
         """Mock the RQ queues, create a user, a video and a fake HLS output."""
+        mocks = {}
         for target in (
             "user_auth_app.signals.django_rq.enqueue",
             "video_app.signals.django_rq.enqueue",
             "video_app.signals.clear_video_list_cache",
         ):
             patcher = patch(target)
-            patcher.start()
+            mocks[target] = patcher.start()
             self.addCleanup(patcher.stop)
+        self.mock_enqueue = mocks["video_app.signals.django_rq.enqueue"]
+        self.mock_clear_cache = mocks["video_app.signals.clear_video_list_cache"]
 
         self.user = User.objects.create_user(
             username="test@example.com",
@@ -44,22 +48,28 @@ class VideoEndpointTests(APITestCase):
             password="Secret123!",
             is_active=True,
         )
-        self.video = Video.objects.create(
+        self.video = self.create_video()
+
+        self.hls_dir = os.path.join(TEMP_MEDIA_ROOT, "videos", str(self.video.pk), "480p")
+        os.makedirs(self.hls_dir, exist_ok=True)
+        with open(os.path.join(self.hls_dir, "index.m3u8"), "w") as f:
+            f.write("#EXTM3U\n")
+        with open(os.path.join(self.hls_dir, "segment_000.ts"), "wb") as f:
+            f.write(b"segment")
+
+        self.client.force_authenticate(user=self.user)
+
+        self.mock_enqueue.reset_mock()
+        self.mock_clear_cache.reset_mock()
+
+    def create_video(self):
+        """Create a video with a fake uploaded file."""
+        return Video.objects.create(
             title="Test Video",
             description="Description",
             category="action",
             video_file=SimpleUploadedFile("test.mp4", b"fake", content_type="video/mp4"),
         )
-
-       
-        hls_dir = os.path.join(TEMP_MEDIA_ROOT, "videos", str(self.video.pk), "480p")
-        os.makedirs(hls_dir, exist_ok=True)
-        with open(os.path.join(hls_dir, "index.m3u8"), "w") as f:
-            f.write("#EXTM3U\n")
-        with open(os.path.join(hls_dir, "segment_000.ts"), "wb") as f:
-            f.write(b"segment")
-
-        self.client.force_authenticate(user=self.user)
 
     def test_video_list_requires_auth(self):
         """Test that the video list returns 401 without authentication."""
@@ -96,3 +106,43 @@ class VideoEndpointTests(APITestCase):
         """Test that a missing segment returns 404."""
         response = self.client.get(f"/api/video/{self.video.pk}/480p/segment_999.ts/")
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_create_runs_side_effects_only_after_commit(self):
+        """Test that jobs and cache clearing wait for the commit."""
+        with self.captureOnCommitCallbacks(execute=True):
+            self.create_video()
+            self.mock_enqueue.assert_not_called()
+            self.mock_clear_cache.assert_not_called()
+        self.assertEqual(self.mock_enqueue.call_count, 4)
+        self.mock_clear_cache.assert_called()
+
+    def test_create_rollback_runs_no_side_effects(self):
+        """Test that a rolled back create enqueues no jobs and keeps the cache."""
+        with self.assertRaises(RuntimeError), transaction.atomic():
+            self.create_video()
+            raise RuntimeError("force rollback")
+        self.mock_enqueue.assert_not_called()
+        self.mock_clear_cache.assert_not_called()
+
+    def test_delete_removes_files_after_commit(self):
+        """Test that files and folders are removed once the delete is committed."""
+        video_file_path = self.video.video_file.path
+        with self.captureOnCommitCallbacks(execute=True):
+            self.video.delete()
+            self.assertTrue(os.path.isfile(video_file_path))
+            self.assertTrue(os.path.isdir(self.hls_dir))
+        self.assertFalse(os.path.isfile(video_file_path))
+        self.assertFalse(os.path.isdir(self.hls_dir))
+        self.mock_clear_cache.assert_called()
+
+    def test_delete_rollback_keeps_files(self):
+        """Test that a rolled back delete keeps the database row and all files."""
+        video_pk = self.video.pk
+        video_file_path = self.video.video_file.path
+        with self.assertRaises(RuntimeError), transaction.atomic():
+            self.video.delete()
+            raise RuntimeError("force rollback")
+        self.assertTrue(Video.objects.filter(pk=video_pk).exists())
+        self.assertTrue(os.path.isfile(video_file_path))
+        self.assertTrue(os.path.isdir(self.hls_dir))
+        self.mock_clear_cache.assert_not_called()
