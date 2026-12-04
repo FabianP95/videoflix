@@ -5,7 +5,6 @@ from django.conf import settings
 from django.core.mail import EmailMultiAlternatives
 from django.template.loader import render_to_string
 
-
 LOGO_PATH = Path(__file__).resolve().parent / "static" / "user_auth_app" / "logo.png"
 LOGO_CID = "videoflix_logo"
 
