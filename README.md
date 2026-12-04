@@ -115,11 +115,43 @@ and create a video. Conversion and thumbnail jobs can be monitored at
 | `DB_HOST`, `DB_PORT`                       | PostgreSQL host (`db` in Docker) and port             |
 | `REDIS_LOCATION`                           | Redis url for the cache, e.g. `redis://redis:6379/1`  |
 | `REDIS_HOST`, `REDIS_PORT`, `REDIS_DB`     | Redis connection for the RQ queue                     |
-| `EMAIL_BACKEND`                            | Mail backend, e.g. `django.core.mail.backends.smtp.EmailBackend` or `...console.EmailBackend` for local development |
-| `EMAIL_HOST`, `EMAIL_PORT`                 | SMTP server                                           |
-| `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`   | SMTP credentials                                      |
-| `EMAIL_USE_TLS`, `EMAIL_USE_SSL`           | SMTP encryption (`True` / `False`, only one may be `True`) |
+| `EMAIL_HOST`                               | SMTP server, e.g. `smtp.gmail.com` (required)         |
+| `EMAIL_PORT`                               | SMTP port (defaults to `587`)                         |
+| `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`   | SMTP credentials (required)                           |
+| `EMAIL_USE_TLS`                            | Use STARTTLS, `True` / `False` (defaults to `True`)   |
+| `EMAIL_USE_SSL`                            | Use SSL, `True` / `False` (defaults to `False`) – only one of TLS / SSL may be `True` |
 | `DEFAULT_FROM_EMAIL`                       | Sender address of all emails                          |
+
+### Email (SMTP)
+
+Emails are sent via SMTP using Django's `MAILERS` setting (`core/settings.py`).
+The app does not start if `EMAIL_HOST`, `EMAIL_HOST_USER` or
+`EMAIL_HOST_PASSWORD` is missing.
+
+Example configuration for **Gmail**:
+
+```env
+EMAIL_HOST=smtp.gmail.com
+EMAIL_PORT=587
+EMAIL_USE_TLS=True
+EMAIL_USE_SSL=False
+EMAIL_HOST_USER=your.address@gmail.com
+EMAIL_HOST_PASSWORD=your-app-password
+DEFAULT_FROM_EMAIL=your.address@gmail.com
+```
+
+Gmail requires 2-step verification and an
+[app password](https://support.google.com/accounts/answer/185833) – your
+normal account password will not work. Alternatively use port `465` with
+`EMAIL_USE_SSL=True` and `EMAIL_USE_TLS=False`.
+
+To check the configuration, send a test email from the Django shell:
+
+```bash
+docker compose exec web python manage.py shell -c "from django.core.mail import send_mail; print(send_mail('Test', 'Hello from Videoflix', None, ['your.address@gmail.com']))"
+```
+
+`1` means the email was sent.
 
 ## API Endpoints
 
