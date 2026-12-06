@@ -95,7 +95,36 @@ On startup the entrypoint script
 
 The API is now available at `http://localhost:8000/api/`.
 
-### 4. Upload videos
+### 4. Start the frontend
+
+The frontend is static HTML/JS and must be served with the `frontend/` folder as
+the **web root** (all paths like `/shared/js/...` and `/assets/...` are absolute).
+Using the VS Code extension **Live Server**:
+
+1. Open the `frontend/` folder as its own VS Code window.
+   The frontend ships with `frontend/.vscode/settings.json`, which pins
+   Live Server to port **5502**.
+2. Start Live Server and open `http://127.0.0.1:5502/index.html` in the browser.
+
+Use exactly this origin (`127.0.0.1`, port `5502`): it is allowed by
+`CORS_ALLOWED_ORIGINS` in `core/settings.py`, and the activation / password
+reset links in the emails point to `FRONTEND_URL`.
+
+Matching `.env` value:
+
+```env
+FRONTEND_URL=http://127.0.0.1:5502
+```
+
+No trailing slash and no `/frontend` suffix – the backend appends paths like
+`/pages/auth/activate.html?...` to this value. After changing `.env`, recreate
+the containers so the new value is loaded:
+
+```bash
+docker compose up -d --force-recreate
+```
+
+### 5. Upload videos
 
 Log in to the Django admin at `http://localhost:8000/admin/` with the superuser
 and create a video. Conversion and thumbnail jobs can be monitored at
@@ -109,7 +138,7 @@ and create a video. Conversion and thumbnail jobs can be monitored at
 | `DJANGO_DEBUG`                             | `True` / `False` (defaults to `False`)                |
 | `ALLOWED_HOSTS`                            | Comma separated list of hosts                         |
 | `CSRF_TRUSTED_ORIGINS`                     | Comma separated list of trusted origins               |
-| `FRONTEND_URL`                             | Base url of the frontend (used for links in emails)   |
+| `FRONTEND_URL`                             | Base url of the frontend, used for links in emails, e.g. `http://127.0.0.1:5502` (no trailing slash, see [Start the frontend](#4-start-the-frontend)) |
 | `DJANGO_SUPERUSER_USERNAME` / `_PASSWORD` / `_EMAIL` | Superuser created on startup                |
 | `DB_NAME`, `DB_USER`, `DB_PASSWORD`        | PostgreSQL credentials                                |
 | `DB_HOST`, `DB_PORT`                       | PostgreSQL host (`db` in Docker) and port             |
