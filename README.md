@@ -109,6 +109,7 @@ and create a video. Conversion and thumbnail jobs can be monitored at
 | `DJANGO_DEBUG`                             | `True` / `False` (defaults to `False`)                |
 | `ALLOWED_HOSTS`                            | Comma separated list of hosts                         |
 | `CSRF_TRUSTED_ORIGINS`                     | Comma separated list of trusted origins               |
+| `ALLOWED_CORS_ORIGINS`                     | Comma separated list of frontend origins allowed to call the API, e.g. `http://localhost:5500,http://127.0.0.1:5500` (no spaces, no trailing slash) |
 | `FRONTEND_URL`                             | Base url of the frontend, used for links in emails, e.g. `http://127.0.0.1:5502` (no trailing slash) |
 | `DJANGO_SUPERUSER_USERNAME` / `_PASSWORD` / `_EMAIL` | Superuser created on startup                |
 | `DB_NAME`, `DB_USER`, `DB_PASSWORD`        | PostgreSQL credentials                                |

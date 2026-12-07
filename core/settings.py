@@ -210,13 +210,6 @@ PASSWORD_RESET_TIMEOUT = 60 * 60 * 24
 
 CORS_ALLOW_CREDENTIALS = True
 
-CORS_ALLOWED_ORIGINS = [
-    "http://192.168.178.130:5500",
-    "http://localhost:5500",
-    "http://127.0.0.1:8000",
-    "http://172.20.160.1:5500",
-    "http://127.0.0.1:5500",
-    "http://127.0.0.1:5502",
-    "http://172.20.160.1:5502",
-    "http://172.31.16.1:5502",
-]
+CORS_ALLOWED_ORIGINS = os.environ.get(
+    "ALLOWED_CORS_ORIGINS", default="http://127.0.0.1:5502"
+).split(",")
