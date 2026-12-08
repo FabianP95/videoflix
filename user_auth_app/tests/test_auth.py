@@ -1,3 +1,4 @@
+from datetime import timedelta
 from unittest.mock import patch
 
 from django.contrib.auth.tokens import default_token_generator
@@ -6,6 +7,7 @@ from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 from rest_framework import status
 from rest_framework.test import APITestCase
+from rest_framework_simplejwt.tokens import AccessToken
 
 from user_auth_app.models import User
 
@@ -268,10 +270,10 @@ class LogoutTests(AuthenticatedTestCase):
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
 
     def test_logout_without_auth(self):
-        """Test that a logout without auth cookies returns 401."""
+        """Test that a logout without any auth cookies returns 400."""
         self.client.cookies.clear()
         response = self.client.post(self.url)
-        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_logout_without_refresh_token(self):
         """Test that a logout with access but without refresh cookie returns 400."""
@@ -280,9 +282,26 @@ class LogoutTests(AuthenticatedTestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_logout_with_invalid_access_token(self):
-        """Test that a logout with an invalid access token returns 401."""
+        """Test that a logout still works with an invalid access token."""
         self.client.cookies["access_token"] = "invalid"
         response = self.client.post(self.url)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.cookies["access_token"].value, "")
+        self.assertEqual(response.cookies["refresh_token"].value, "")
+
+    def test_logout_with_expired_access_token_blacklists_refresh(self):
+        """Test that a logout with an expired access token (user logged in
+        longer than the access token lifetime) still blacklists the refresh token."""
+        expired_token = AccessToken.for_user(self.user)
+        expired_token.set_exp(lifetime=-timedelta(minutes=1))
+        self.client.cookies["access_token"] = str(expired_token)
+        refresh_token = self.client.cookies["refresh_token"].value
+
+        response = self.client.post(self.url)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        self.client.cookies["refresh_token"] = refresh_token
+        response = self.client.post(reverse("token_refresh"))
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
 
 

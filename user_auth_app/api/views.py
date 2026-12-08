@@ -88,7 +88,8 @@ class LogoutView(APIView):
     """Log out the user by blacklisting the refresh token and deleting
     the auth cookies."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [AllowAny]
+    authentication_classes = []
 
     def post(self, request, *args, **kwargs):
         """Blacklist the refresh token and delete the auth cookies.
